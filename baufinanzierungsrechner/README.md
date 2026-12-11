@@ -2,7 +2,7 @@
 
 Eigenständige Web-App (eine HTML-Datei, keine Abhängigkeiten außer Google Fonts). `index.html` im Browser öffnen.
 
-- Bis zu 4 Szenarien parallel, je bis zu 3 Darlehen (z. B. Bank + KfW)
+- Bis zu 6 Szenarien parallel, gelöschte Szenarien und Beispiele (5, 10, 15 Jahre, Bank + KfW) über „Wiederherstellen“ zurückholbar, je bis zu 3 Darlehen (z. B. Bank + KfW)
 - Kaufnebenkosten mit Grunderwerbsteuer je Bundesland, Notar/Grundbuch, Makler
 - Rate über anfängliche Tilgung, feste Monatsrate oder Gesamtlaufzeit; tilgungsfreie Anlaufjahre
 - Sondertilgungen jährlich und einmalig, Prüfung gegen Sondertilgungsrecht

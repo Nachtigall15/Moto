@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baufinanzierungsrechner</title>
-<meta name="claude:search" content="Baufinanzierungsrechner mit Szenario-Vergleich: Kaufpreis, Nebenkosten, Eigenkapital und bis zu drei Darlehen eingeben, Sondertilgungen und Anschlussfinanzierung planen. Fragt für Adressen in NRW Bodenrichtwerte und Immobilienrichtwerte bei BORIS-NRW ab, mit Verlauf seit 2011 und Trendfortschreibung. Zeigt Restschuldverlauf, gezahlte Zinsen und Tilgung nach frei wählbaren Zeiträumen, Beleihungsauslauf zu Beginn und Ende sowie einen vollständigen Tilgungsplan. Ähnlich einem Tilgungsrechner oder Hypothekenrechner, dunkelblau mit hellblauen und pinken Akzenten.">
+<meta name="claude:search" content="Baufinanzierungsrechner mit Szenario-Vergleich mit bis zu sechs Szenarien: Kaufpreis, Nebenkosten, Eigenkapital und bis zu drei Darlehen eingeben, Sondertilgungen und Anschlussfinanzierung planen. Fragt für Adressen in NRW Bodenrichtwerte und Immobilienrichtwerte bei BORIS-NRW ab, mit Verlauf seit 2011 und Trendfortschreibung. Zeigt Restschuldverlauf, gezahlte Zinsen und Tilgung nach frei wählbaren Zeiträumen, Beleihungsauslauf zu Beginn und Ende sowie einen vollständigen Tilgungsplan. Ähnlich einem Tilgungsrechner, dunkelblau mit hellblauen und pinken Akzenten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -121,6 +121,8 @@ footer p{max-width:none}
 .up{color:var(--sky)}.dn{color:var(--pink)}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
 #bres h3{margin-top:34px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chips button{flex:1 1 0;min-height:36px;min-width:36px;padding:0 4px;font-size:14px}.chips button[aria-pressed=true]{background:var(--sky);color:#0a2540;border-color:var(--sky);font-weight:600}
+#rest{min-height:44px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=t.tHead?.rows[0]?.cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -135,6 +137,7 @@ footer p{max-width:none}
       <div class="tabs" id="tabs" role="tablist" aria-label="Szenarien"></div>
       <button id="dup">Duplizieren</button>
       <button id="del" class="ghost">Löschen</button>
+      <span class="in" style="min-width:0"><select id="rest" aria-label="Szenario wiederherstellen"></select></span>
       <button id="ex" class="ghost">Beispiele laden</button>
     </div>
     <div class="top">
@@ -249,7 +252,8 @@ footer p{max-width:none}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LAND={'Baden-Württemberg':5,'Bayern':3.5,'Berlin':6,'Brandenburg':6.5,'Bremen':5.5,'Hamburg':5.5,'Hessen':6,'Mecklenburg-Vorpommern':6,'Niedersachsen':5,'Nordrhein-Westfalen':6.5,'Rheinland-Pfalz':5,'Saarland':6.5,'Sachsen':5.5,'Sachsen-Anhalt':5,'Schleswig-Holstein':6.5,'Thüringen':5};
-const COL=['#8fd3ff','#ff5c8a','#ffffff','#c3a6ff'];
+const COL=['#8fd3ff','#ff5c8a','#ffffff','#c3a6ff','#7fe3d4','#f7b2c9'];
+const MAXS=6;
 const NF={};
 const num=(v,d=0)=>(NF[d]??=new Intl.NumberFormat('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d})).format(v);
 const eur=v=>isFinite(v)?num(Math.round(v))+' €':'–';
@@ -275,11 +279,12 @@ function parseOnce(t){
 const L=o=>({name:'Bankdarlehen',auto:true,betrag:0,zins:3.45,mode:'t',tilg:2,rate:1500,lz:25,zb:10,frei:0,stpa:0,stab:1,strecht:5,stzb:true,once:'',az:4.5,at:'',...o});
 const S=o=>({name:'Szenario',start:START,kp:450000,land:'Nordrhein-Westfalen',notar:2,makler:3.57,modern:0,ek:100000,mw:'',abschlag:10,wert:0,netto:'',loans:[L()],...o});
 const EXAMPLES=()=>[
+  S({name:'Bank 5 Jahre',loans:[L({zins:3.25,zb:5})]}),
   S({name:'Bank 10 Jahre'}),
   S({name:'15 Jahre + Sondertilgung',loans:[L({zins:3.75,zb:15,stpa:5000})]}),
   S({name:'Bank + KfW',loans:[L(),L({name:'KfW-Darlehen',auto:false,betrag:100000,zins:2.95,tilg:3,frei:1,zb:10,az:4.5})]})
 ];
-const DEF={a:0,basis:'mw',cps:'5, 10, 15, 20, 25, 30',von:1,bis:10,view:'y',bs:'all',bo:{addr:'',art:'efh',gf:500,wf:140,bj:''},bores:null};
+const DEF={a:0,basis:'mw',cps:'5, 10, 15, 20, 25, 30',von:1,bis:10,view:'y',bs:'all',bo:{addr:'',art:'efh',gf:500,wf:140,bj:''},bores:null,trash:[]};
 let st,R=[];
 const openLoans=new Set([0]);
 const cur=()=>st.sc[st.a];
@@ -390,7 +395,7 @@ function loanForm(l,i){
     ${inp(p+'zins','Sollzins',l.zins,'% p.a.')}
     ${sel(p+'mode','Rate festlegen über',l.mode,[['t','Anfängliche Tilgung'],['r','Feste Monatsrate'],['l','Gesamtlaufzeit']])}
     ${tl}
-    ${inp(p+'zb','Zinsbindung',l.zb,'Jahre')}
+    <div class="f">${inp(p+'zb','Zinsbindung',l.zb,'Jahre')}<div class="chips">${[5,10,15,20].map(y=>`<button type="button" data-zb="${i}" data-y="${y}" aria-pressed="${+l.zb===y}">${y}</button>`).join('')}</div></div>
     ${inp(p+'frei','Tilgungsfreie Anlaufjahre',l.frei,'Jahre')}
     <div class="f full"><small data-o="eff${i}"></small></div>
   </div>
@@ -455,9 +460,10 @@ function getK(k){return k.split('.').reduce((o,p)=>o?.[p],cur())}
 /* ---------- Ausgabe ---------- */
 function renderTabs(){
   $('#tabs').innerHTML=st.sc.map((s,i)=>`<button type="button" role="tab" aria-selected="${i===st.a}" data-i="${i}" style="--c:${COL[i]}"><span class="dot"></span>${esc(s.name||'Szenario '+(i+1))}</button>`).join('')
-    +(st.sc.length<4?'<button type="button" id="add">Neues Szenario</button>':'');
+    +(st.sc.length<MAXS?'<button type="button" id="add">Neues Szenario</button>':'');
+  renderRestore();
   $('#del').disabled=st.sc.length<2;
-  $('#dup').disabled=st.sc.length>=4;
+  $('#dup').disabled=st.sc.length>=MAXS;
 }
 function renderSide(r){
   const s=r.s,o={gr:`${eur(r.gr)} (${num(LAND[s.land]??5,1)} %)`,no:eur(r.no),ma:eur(r.ma),nk:`${eur(r.nk)} (${pc(r.nk/s.kp*100)})`,ges:eur(r.ges),
@@ -465,7 +471,7 @@ function renderSide(r){
   s.loans.forEach((l,i)=>{
     o['sum'+i]=`${eur(r.amt[i])} · ${pc(l.zins,2)}`;
     const x=r.sims[i];
-    o['eff'+i]=x.K>0?`Effektivzins ${pc(((1+l.zins/1200)**12-1)*100,2)} · Rate ${eur(x.rate0)}${x.freiM?`, ab Jahr ${l.frei+1}: ${eur(x.rateF)}`:''} · anf. Tilgung ${pc((x.rateF*12/x.K-l.zins),2)}`:'';
+    o['eff'+i]=x.K>0?`Effektivzins ${pc(((1+l.zins/1200)**12-1)*100,2)} · Rate ${eur(x.rate0)}${x.freiM?`, ab Jahr ${l.frei+1}: ${eur(x.rateF)}`:''} · anf. Tilgung ${pc((x.rateF*1200/x.K-l.zins),2)}`:'';
   });
   document.querySelectorAll('[data-o]').forEach(e=>{if(e.dataset.o in o) e.textContent=o[e.dataset.o]});
 }
@@ -652,6 +658,8 @@ form.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details.loan
 form.addEventListener('submit',e=>e.preventDefault());
 form.addEventListener('click',e=>{
   if(e.target.id==='addl'){const s=cur();s.loans.push(L({name:s.loans.length===1?'KfW-Darlehen':'Darlehen '+(s.loans.length+1),auto:false,betrag:50000,zins:3}));openLoans.add(s.loans.length-1);full()}
+  const z=e.target.dataset?.zb;
+  if(z!=null&&e.target.dataset.y){cur().loans[+z].zb=+e.target.dataset.y;renderForm();schedule();return}
   const d=e.target.dataset?.dl;
   if(d){cur().loans.splice(+d,1);openLoans.delete(+d);if(String(st.bs)===d) st.bs='all';full()}
 });
@@ -661,15 +669,35 @@ $('#tabs').addEventListener('click',e=>{
   else st.a=+b.dataset.i;
   st.bs='all';full();
 });
-$('#dup').onclick=()=>{if(st.sc.length>=4) return;const c=JSON.parse(JSON.stringify(cur()));c.name+=' (Kopie)';st.sc.splice(st.a+1,0,c);st.a++;full()};
+$('#dup').onclick=()=>{if(st.sc.length>=MAXS) return;const c=JSON.parse(JSON.stringify(cur()));c.name+=' (Kopie)';st.sc.splice(st.a+1,0,c);st.a++;full()};
 let undo=null;
 $('#del').onclick=()=>{
   if(st.sc.length<2) return;
   const b=$('#del');
-  if(b.dataset.c){undo=JSON.stringify(st);st.sc.splice(st.a,1);st.a=Math.max(0,st.a-1);delete b.dataset.c;b.textContent='Löschen';full();showUndo('Szenario gelöscht.')}
+  if(b.dataset.c){undo=JSON.stringify(st);st.trash=[{s:cur(),t:Date.now()},...(st.trash||[])].slice(0,10);st.sc.splice(st.a,1);st.a=Math.max(0,st.a-1);delete b.dataset.c;b.textContent='Löschen';full();showUndo('Szenario gelöscht.')}
   else{b.dataset.c=1;b.textContent='Wirklich löschen?';setTimeout(()=>{delete b.dataset.c;b.textContent='Löschen'},3000)}
 };
-$('#ex').onclick=()=>{undo=JSON.stringify(st);st={...DEF,sc:EXAMPLES()};full();showUndo('Beispiele geladen.')};
+$('#ex').onclick=()=>{undo=JSON.stringify(st);st.trash=[...st.sc.map(s=>({s,t:Date.now()})),...(st.trash||[])].slice(0,10);st.sc=EXAMPLES();st.a=0;st.bs='all';full();showUndo('Beispiele geladen, bisherige Szenarien liegen unter „Wiederherstellen“.')};
+function renderRestore(){
+  const have=new Set(st.sc.map(s=>s.name));
+  const ex=EXAMPLES().filter(s=>!have.has(s.name));
+  const tr=(st.trash||[]);
+  const sel=$('#rest');
+  const full_=st.sc.length>=MAXS;
+  sel.innerHTML='<option value="">Wiederherstellen …</option>'+
+    (tr.length?'<optgroup label="Gelöschte Szenarien">'+tr.map((x,i)=>`<option value="t${i}">${esc(x.s.name)} · ${new Date(x.t).toLocaleDateString('de-DE')}</option>`).join('')+'</optgroup>':'')+
+    (ex.length?'<optgroup label="Beispiele">'+ex.map(s=>`<option value="e${esc(s.name)}">${esc(s.name)}</option>`).join('')+'</optgroup>':'');
+  sel.disabled=full_||(!tr.length&&!ex.length);
+  sel.title=full_?`Maximal ${MAXS} Szenarien – erst eines löschen`:'';
+}
+$('#rest').onchange=e=>{
+  const v=e.target.value;if(!v||st.sc.length>=MAXS) return;
+  let s;
+  if(v[0]==='t'){const i=+v.slice(1);s=st.trash[i].s;st.trash.splice(i,1)}
+  else s=EXAMPLES().find(x=>x.name===v.slice(1));
+  if(!s) return;
+  st.sc.push(S({...s,loans:(s.loans||[]).map(l=>L(l))}));st.a=st.sc.length-1;st.bs='all';full();
+};
 function showUndo(t){
   const w=$('#warns'),d=document.createElement('div');d.className='warn';d.style.borderColor='var(--sky)';
   d.innerHTML=`${t} <button type="button" style="min-height:36px;margin-left:8px">Rückgängig</button>`;
@@ -856,6 +884,7 @@ function start(data){
   else{try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
   st=saved&&Array.isArray(saved.sc)&&saved.sc.length?{...DEF,...saved,sc:saved.sc.map(s=>S({...s,loans:(s.loans||[]).map(l=>L(l))}))}:{...DEF,sc:EXAMPLES()};
   st.a=Math.min(st.a,st.sc.length-1);
+  if(!Array.isArray(st.trash)) st.trash=[];
   st.bo={...DEF.bo,...(st.bo||{})};
   for(const [k,id] of Object.entries(bIds)) $('#'+id).value=k==='addr'||k==='art'?st.bo[k]:fin(st.bo[k]);
   $('#cps').value=st.cps;$('#von').value=st.von;$('#bis').value=st.bis;
