@@ -900,7 +900,7 @@ function bModel(){
   const f=st.bo,gf=+f.gf||0,wf=+f.wf||0,b0=B.brw.v*gf;
   const ra=f.anker===''||f.anker==null||isNaN(+f.anker)?2:+f.anker;
   const RB=rates(B.hb);
-  const rb=isFinite(RB.r0)?RB.r0:ra;
+  const rb=isFinite(RB.r0)?RB.r0:ra,ro=isFinite(RB.full.r)?RB.full.r:rb;
   let obj=B.irw&&wf?B.irw.v*wf:NaN,src='Immobilienrichtwert × Wohnfläche';
   if(!(obj>b0)){obj=+(cur()?.mw)||+(cur()?.kp)||0;src='Marktwert bzw. Kaufpreis des Szenarios'}
   const g0=Math.max(0,obj-b0);
@@ -916,7 +916,7 @@ function bModel(){
   const rnd=+f.rnd>0?+f.rnd:bj?Math.min(80,Math.max(20,80-(y0-bj))):40;
   return {b0,rb,g0,rg,ra,rnd,bj,y0,src,rgsrc,RB,
     rbsrc:isFinite(RB.r0)?`Ø aus Gesamtverlauf ${RB.full.from}–${RB.full.to} ${sg(RB.full.r)}${isFinite(RB.r5.r)&&RB.r5.from!==RB.full.from?`, letzte 5 Jahre ${sg(RB.r5.r)}`:''}${isFinite(RB.ph.r)?`, aktuelle Phase ${sg(RB.ph.r)} (${RB.ph.txt})`:''}`:'kein Verlauf, Langfristsatz',
-    fb:path(rb,ra),fg:path(rg,ra),fbl:path(isFinite(RB.lo)?RB.lo:rb,ra),fbh:path(isFinite(RB.hi)?RB.hi:rb,ra),addr:B.addr};
+    fb:path(rb,ra),fg:path(rg,ra),fbl:path(isFinite(RB.lo)?RB.lo:rb,ra),fbh:path(isFinite(RB.hi)?RB.hi:rb,ra),ro,fbo:path(ro,ro),addr:B.addr};
 }
 function applyModel(){
   const M=bModel();if(!M) return;
@@ -967,11 +967,11 @@ function renderBoris(){
   if(M&&M.b0+M.g0>0){
     const t0=M.b0+M.g0,hz=[1,3,5,10,15,20];
     const at=(y,F)=>({b:M.b0*fip(F,y),g:M.g0*fip(M.fg,y)*Math.max(0,1-y/M.rnd)});
-    h+=`<h3>Automatische Wertentwicklung</h3><p class="lead">Grundstück und Gebäude werden getrennt fortgeschrieben. Startwert ist der Durchschnitt aus drei Blickwinkeln: gesamter Verlauf, letzte 5 Jahre und aktuelle Phase (ist der Richtwert seit mindestens zwei Stichtagen unverändert, zählt sie mit 0 %). So gehen Boom, Korrektur und Stillstand gleichermaßen ein. Danach gleitet die Rate in 10 Jahren auf die langfristige Steigerung (${sg(M.ra)} p.a.), statt einen Ausnahmezeitraum dauerhaft fortzuschreiben. Das Gebäude verliert zusätzlich linear über die Restnutzungsdauer an Wert (Gesamtnutzungsdauer 80 Jahre nach ImmoWertV). Eine Hochrechnung, keine Prognose der Gutachterausschüsse.</p>
+    h+=`<h3>Automatische Wertentwicklung</h3><p class="lead">Grundstück und Gebäude werden getrennt fortgeschrieben. Startwert ist der Durchschnitt aus drei Blickwinkeln: gesamter Verlauf, letzte 5 Jahre und aktuelle Phase (ist der Richtwert seit mindestens zwei Stichtagen unverändert, zählt sie mit 0 %). So gehen Boom, Korrektur und Stillstand gleichermaßen ein. Danach gleitet die Rate in 10 Jahren auf die langfristige Steigerung (${sg(M.ra)} p.a.), statt einen Ausnahmezeitraum dauerhaft fortzuschreiben. Das Gebäude verliert zusätzlich linear über die Restnutzungsdauer an Wert (Gesamtnutzungsdauer 80 Jahre nach ImmoWertV). Die Spalte <b style="color:#fff">Optimistisch</b> schreibt dagegen den gesamten eigenen Verlauf des Bodenrichtwerts (${M.RB.full.from?`${M.RB.full.from}–${M.RB.full.to}, `:''}inklusive aller Stillstände) mit ${sg(M.ro)} p.a. unverändert fort, ohne Abflachung; das Gebäude rechnet dort wie im Basismodell. Eine Hochrechnung, keine Prognose der Gutachterausschüsse.</p>
     <p class="zone">Grundstück heute <b style="color:#fff">${eur(M.b0)}</b>, Start ${sg(M.rb)} p.a. (${esc(M.rbsrc)}) · Gebäude heute <b style="color:#fff">${eur(M.g0)}</b> (${esc(M.src)} abzüglich Bodenwert), Start ${sg(M.rg)} p.a. (${esc(M.rgsrc)}) · Restnutzungsdauer ${M.rnd} J.${M.bj?` (Baujahr ${M.bj}${+st.bo.bj?'':', Richtwertobjekt'})`:' (Annahme)'}</p>
-    <div class="scroll"><table class="stack"><thead><tr><th>Zeitpunkt</th><th>Grundstück</th><th>Gebäude</th><th>Gesamtwert</th><th>Veränderung</th><th>Spanne (schwächster – stärkster Blickwinkel)</th></tr></thead><tbody>`+
-      hz.map(n=>{const a=at(n,M.fb),lo=at(n,M.fbl),hi=at(n,M.fbh),t=a.b+a.g;
-        return `<tr><td>in ${n} J. (${M.y0+n})</td><td>${eur(a.b)}<br><small class="${a.b>=M.b0?'up':'dn'}">${sg((a.b/M.b0-1)*100)}</small></td><td>${eur(a.g)}</td><td><b style="color:#fff">${eur(t)}</b></td><td class="${t>=t0?'up':'dn'}">${t>=t0?'+':''}${eur(t-t0)} (${sg((t/t0-1)*100)})</td><td>${eur(lo.b+lo.g)} – ${eur(hi.b+hi.g)}</td></tr>`}).join('')+'</tbody></table></div>';
+    <div class="scroll"><table class="stack"><thead><tr><th>Zeitpunkt</th><th>Grundstück</th><th>Gebäude</th><th>Gesamtwert</th><th>Veränderung</th><th>Spanne (schwächster – stärkster Blickwinkel)</th><th>Optimistisch: eigener Verlauf ${sg(M.ro)} p.a.</th></tr></thead><tbody>`+
+      hz.map(n=>{const a=at(n,M.fb),lo=at(n,M.fbl),hi=at(n,M.fbh),o=at(n,M.fbo),t=a.b+a.g,ot=o.b+o.g;
+        return `<tr><td>in ${n} J. (${M.y0+n})</td><td>${eur(a.b)}<br><small class="${a.b>=M.b0?'up':'dn'}">${sg((a.b/M.b0-1)*100)}</small></td><td>${eur(a.g)}</td><td><b style="color:#fff">${eur(t)}</b></td><td class="${t>=t0?'up':'dn'}">${t>=t0?'+':''}${eur(t-t0)} (${sg((t/t0-1)*100)})</td><td>${eur(lo.b+lo.g)} – ${eur(hi.b+hi.g)}</td><td><b style="color:#fff">${eur(ot)}</b><br><small class="${ot>=t0?'up':'dn'}">${ot>=t0?'+':''}${eur(ot-t0)} (${sg((ot/t0-1)*100)}) · Grundstück ${eur(o.b)}</small></td></tr>`}).join('')+'</tbody></table></div>';
   }
   h+=`<p class="zone" style="margin-top:14px">Daten: Gutachterausschüsse für Grundstückswerte in NRW, BORIS-NRW (dl-de/zero-2-0). Adresssuche: Photon/Nominatim, © OpenStreetMap-Mitwirkende. Richtwerte sind Durchschnittswerte für typische Objekte, kein Verkehrswertgutachten.</p>`;
   el.innerHTML=h;
