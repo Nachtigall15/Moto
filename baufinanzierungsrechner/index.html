@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baufinanzierungsrechner</title>
-<meta name="claude:search" content="Baufinanzierungsrechner mit Szenario-Vergleich: Kaufpreis, Nebenkosten, Eigenkapital und bis zu drei Darlehen eingeben, Sondertilgungen und Anschlussfinanzierung planen. Zeigt Restschuldverlauf, gezahlte Zinsen und Tilgung nach frei wählbaren Zeiträumen, Beleihungsauslauf zu Beginn und Ende sowie einen vollständigen Tilgungsplan. Ähnlich einem Tilgungsrechner oder Hypothekenrechner, dunkelblau mit hellblauen und pinken Akzenten.">
+<meta name="claude:search" content="Baufinanzierungsrechner mit Szenario-Vergleich: Kaufpreis, Nebenkosten, Eigenkapital und bis zu drei Darlehen eingeben, Sondertilgungen und Anschlussfinanzierung planen. Fragt für Adressen in NRW Bodenrichtwerte und Immobilienrichtwerte bei BORIS-NRW ab, mit Verlauf seit 2011 und Trendfortschreibung. Zeigt Restschuldverlauf, gezahlte Zinsen und Tilgung nach frei wählbaren Zeiträumen, Beleihungsauslauf zu Beginn und Ende sowie einen vollständigen Tilgungsplan. Ähnlich einem Tilgungsrechner oder Hypothekenrechner, dunkelblau mit hellblauen und pinken Akzenten.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -109,6 +109,18 @@ tr.zb td{background:rgba(255,92,138,.1)}
 footer{color:var(--mut);font-size:14px}
 footer p{max-width:none}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack tr.g th{padding-top:10px}}
+.bform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px 14px;align-items:start;margin:18px 0 8px}
+.bform .full{grid-column:1/-1}
+@media(min-width:900px){.bform{grid-template-columns:minmax(0,2.2fr) repeat(5,minmax(0,1fr))}.bform .full{grid-column:auto}}
+#bstat{min-height:28px;color:var(--mut);font-size:15px;margin:8px 0}
+.prog{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:6px;max-width:420px}
+.prog i{display:block;height:100%;background:var(--sky)}
+.zone{font-size:14px;color:var(--mut);margin-top:4px}
+.hb{display:flex;align-items:center;gap:8px;min-width:150px}
+.hb i{display:block;height:12px;border-radius:3px;background:var(--c,var(--sky));flex:none}
+.up{color:var(--sky)}.dn{color:var(--pink)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
+#bres h3{margin-top:34px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=t.tHead?.rows[0]?.cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -148,7 +160,29 @@ footer p{max-width:none}
   </div>
 </section>
 
-<section class="band alt" id="vergleich">
+<section class="band alt" id="bewertung">
+  <div>
+    <h2>Objektwert aus BORIS-NRW</h2>
+    <p class="lead">Bodenrichtwert und Immobilienrichtwert der Gutachterausschüsse NRW für eine Adresse: aktueller Stand, Verlauf seit 2011 und fortgeschriebener Trend.</p>
+    <form id="bf" class="bform" autocomplete="off">
+      <label class="f full"><span>Adresse</span><span class="in"><input id="b-addr" placeholder="Straße Hausnummer, PLZ Ort"></span></label>
+      <label class="f"><span>Objektart</span><span class="in"><select id="b-art">
+        <option value="efh">Ein-/Zweifamilienhaus</option>
+        <option value="rh">Reihen-/Doppelhaus</option>
+        <option value="etw">Eigentumswohnung</option>
+        <option value="mfh">Mehrfamilienhaus</option>
+      </select></span></label>
+      <label class="f"><span>Grundstücksgröße</span><span class="in"><input id="b-gf" inputmode="decimal"><i>m²</i></span><small>bei Wohnungen der anteilige Grund</small></label>
+      <label class="f"><span>Wohnfläche</span><span class="in"><input id="b-wf" inputmode="decimal"><i>m²</i></span></label>
+      <label class="f"><span>Baujahr</span><span class="in"><input id="b-bj" inputmode="numeric" placeholder="optional"></span></label>
+      <div class="f"><span>&nbsp;</span><button class="pri" type="submit" id="b-go">Werte abfragen</button></div>
+    </form>
+    <div id="bstat" aria-live="polite"></div>
+    <div id="bres"></div>
+  </div>
+</section>
+
+<section class="band" id="vergleich">
   <div>
     <h2>Szenarien im Vergleich</h2>
     <p class="lead">Der jeweils günstigste Wert je Zeile ist markiert.</p>
@@ -159,7 +193,7 @@ footer p{max-width:none}
   </div>
 </section>
 
-<section class="band" id="zeitraeume">
+<section class="band alt" id="zeitraeume">
   <div>
     <h2>Zinsen und Tilgung nach Zeiträumen</h2>
     <p class="lead">Summen ab Auszahlung bis zum jeweiligen Zeitpunkt, inklusive Sondertilgungen.</p>
@@ -183,7 +217,7 @@ footer p{max-width:none}
   </div>
 </section>
 
-<section class="band alt" id="plan">
+<section class="band" id="plan">
   <div>
     <div class="head">
       <div><h2>Tilgungsplan</h2><p class="lead" id="pname" style="margin:0"></p></div>
@@ -245,7 +279,7 @@ const EXAMPLES=()=>[
   S({name:'15 Jahre + Sondertilgung',loans:[L({zins:3.75,zb:15,stpa:5000})]}),
   S({name:'Bank + KfW',loans:[L(),L({name:'KfW-Darlehen',auto:false,betrag:100000,zins:2.95,tilg:3,frei:1,zb:10,az:4.5})]})
 ];
-const DEF={a:0,basis:'mw',cps:'5, 10, 15, 20, 25, 30',von:1,bis:10,view:'y',bs:'all'};
+const DEF={a:0,basis:'mw',cps:'5, 10, 15, 20, 25, 30',von:1,bis:10,view:'y',bs:'all',bo:{addr:'',art:'efh',gf:500,wf:140,bj:''},bores:null};
 let st,R=[];
 const openLoans=new Set([0]);
 const cur=()=>st.sc[st.a];
@@ -590,7 +624,7 @@ function update(){
   raf=0;
   R=st.sc.map(calc);
   const r=R[st.a];
-  renderSide(r);renderKpis(r);drawChart();renderCompare();renderPeriods();renderPlan();
+  renderSide(r);renderKpis(r);drawChart();renderCompare();renderPeriods();renderPlan();renderBoris();
   document.querySelectorAll('[data-basis]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.basis===st.basis));
   try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
 }
@@ -656,12 +690,174 @@ const svg=$('#chart');
 svg.addEventListener('pointermove',tip);svg.addEventListener('pointerleave',untip);
 const ro=new ResizeObserver(()=>drawChart());ro.observe(svg);
 
+/* ---------- BORIS-NRW ---------- */
+const WMS='https://www.wms.nrw.de/boris/';
+const BRW_CUR='20,17,14,2,5,8,11';
+const BRW_T='brw_ein_zweigeschossig,brw_mehrgeschossige_bauweise,brw_gewerbe_industrie_sondergebiete,brw_sonstige_flaechen,brw_aussenbereich,brw_landwirtschaft,brw_forstwirtschaft';
+const IRW_CUR={efh:'18',rh:'15,18',etw:'21',mfh:'12'};
+const IRW_T={efh:'irw_ein_zweifamilienhaeuser',rh:'irw_reihen_doppelhaeuser,irw_ein_zweifamilienhaeuser',etw:'irw_eigentumswohnungen',mfh:'irw_mehrfamilienhaeuser'};
+const PREF={efh:['brw_ein_zweigeschossig','brw_mehrgeschossige_bauweise'],rh:['brw_ein_zweigeschossig','brw_mehrgeschossige_bauweise'],etw:['brw_mehrgeschossige_bauweise','brw_ein_zweigeschossig'],mfh:['brw_mehrgeschossige_bauweise','brw_ein_zweigeschossig']};
+const IPREF={efh:['irw_ein_zweifamilienhaeuser'],rh:['irw_reihen_doppelhaeuser','irw_ein_zweifamilienhaeuser'],etw:['irw_eigentumswohnungen'],mfh:['irw_mehrfamilienhaeuser']};
+const ART={efh:'Ein-/Zweifamilienhaus',rh:'Reihen-/Doppelhaus',etw:'Eigentumswohnung',mfh:'Mehrfamilienhaus'};
+const pv=(p,keys,rx)=>{
+  for(const k of keys){const v=p[k];if(v!=null&&String(v).trim()!=='') return String(v).trim()}
+  if(rx) for(const k in p){if(rx.test(k)&&String(p[k]).trim()!=='') return String(p[k]).trim()}
+  return '';
+};
+const yearOf=s=>{const m=String(s).match(/(\d{4})/);return m?+m[1]:NaN};
+async function gfi(svc,layers,lat,lon,time){
+  const d=0.00005;
+  const q=new URLSearchParams({SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetFeatureInfo',LAYERS:layers,QUERY_LAYERS:layers,STYLES:'',CRS:'EPSG:4326',
+    BBOX:`${lat-d},${lon-d},${lat+d},${lon+d}`,WIDTH:'101',HEIGHT:'101',I:'50',J:'50',INFO_FORMAT:'application/geo+json',FEATURE_COUNT:'10'});
+  if(time) q.set('TIME',time);
+  const r=await fetch(WMS+svc+'?'+q);
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const t=(await r.text()).replace(/[\u0000-\u001f]+/g,' ');
+  return (JSON.parse(t).features||[]).map(f=>({layer:f.layerName,p:f.properties||{}}));
+}
+function pickBrw(fs,art){
+  const list=fs.filter(f=>/^brw_/.test(f.layer)&&!/label|verfueg/.test(f.layer));
+  const sorted=list.slice().sort((a,b)=>{const ia=PREF[art].indexOf(a.layer),ib=PREF[art].indexOf(b.layer);return (ia<0?9:ia)-(ib<0?9:ib)});
+  const f=sorted[0];if(!f) return null;
+  const p=f.p,v=parse(pv(p,['BRW','Bodenrichtwert'],/^bodenrichtwert$/i));
+  if(!(v>0)) return null;
+  return {v,layer:f.layer,year:yearOf(pv(p,['STAG','Stichtag des Bodenrichtwertes','Jahr des Bodenrichtwerts'],/stichtag/i)),
+    zone:pv(p,['BRWZNR','WNUM','Bodenrichtwertnummer']),nuta:pv(p,['NUTA','Nutzungsart']),gez:pv(p,['GEZ','Geschosszahl']),
+    flae:pv(p,['FLAE','Fläche']),bem:pv(p,['BEM','Bemerkung']),ort:[pv(p,['GENA','Gemeinde']),pv(p,['ORTST','Ortsteil'])].filter(Boolean).join(' – '),
+    ga:pv(p,['GABE','Bezeichnung des Gutachterausschusses']),url:pv(p,['UDOK_URL','Link zur Umrechnungsvorschrift'],/^link/i),
+    others:sorted.slice(1).map(o=>({layer:o.layer,v:parse(pv(o.p,['BRW','Bodenrichtwert'],/^bodenrichtwert$/i))})).filter(o=>o.v>0)};
+}
+function pickIrw(fs,art){
+  const f=fs.filter(x=>IPREF[art].includes(x.layer)).sort((a,b)=>IPREF[art].indexOf(a.layer)-IPREF[art].indexOf(b.layer))[0];
+  if(!f) return null;
+  const p=f.p,v=parse(pv(p,['IMRW','Immobilienrichtwert'],/immobilienrichtwert$/i));
+  if(!(v>0)) return null;
+  return {v,layer:f.layer,year:yearOf(pv(p,['STAG','Stichtag des Immobilienrichtwertes','Jahr des Immobilienrichtwerts'],/stichtag/i)),name:pv(p,['NAME_IRW','Name']),
+    bj:pv(p,['BJ','Baujahr']),wf:pv(p,['WHNFL','Wohnfläche']),gf:pv(p,['FLAE','Grundstücksgröße']),
+    url:pv(p,['UDOK_URL','Link zur Umrechnungsvorschrift']),ga:pv(p,['GABE','Bezeichnung des Gutachterausschusses'])};
+}
+async function pool(tasks,n,each){
+  let i=0;
+  const run=async()=>{while(i<tasks.length){const k=i++;try{await tasks[k]()}catch(e){} each()}};
+  await Promise.all(Array.from({length:Math.min(n,tasks.length)},run));
+}
+let bRun=0,bPaint=0;
+const bStat=(h)=>{$('#bstat').innerHTML=h};
+async function borisQuery(){
+  const f=st.bo,run=++bRun;
+  if(!f.addr.trim()){bStat('Bitte eine Adresse eingeben.');return}
+  bStat('Adresse wird gesucht …');
+  let g=null,net=0;
+  try{
+    const r=await fetch('https://photon.komoot.io/api/?'+new URLSearchParams({q:f.addr,limit:'1',lang:'de',bbox:'5.8,50.3,9.5,52.6'}));
+    const x=(await r.json()).features?.[0];
+    if(x){const a=x.properties||{};g={lat:x.geometry.coordinates[1],lon:x.geometry.coordinates[0],state:a.state,
+      display_name:[[a.street||a.name,a.housenumber].filter(Boolean).join(' '),[a.postcode,a.city||a.town||a.village].filter(Boolean).join(' '),a.district].filter(Boolean).join(', ')}}
+  }catch(e){net++}
+  if(!g){
+    try{
+      const r=await fetch('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q:f.addr,format:'jsonv2',limit:'1',countrycodes:'de',addressdetails:'1'}));
+      const x=(await r.json())[0];
+      if(x) g={lat:x.lat,lon:x.lon,state:x.address?.state,display_name:x.display_name};
+    }catch(e){net++}
+  }
+  if(net===2){
+    bStat('<span class="dn">Keine Verbindung zu den Datendiensten.</span> In der Claude-Vorschau sind Abfragen an fremde Server gesperrt – öffne <b>baufinanzierungsrechner/index.html</b> direkt im Browser. Alternativ: <a href="https://www.boris.nrw.de" style="color:var(--sky)">boris.nrw.de</a>');
+    return;
+  }
+  if(run!==bRun) return;
+  if(!g){bStat('Adresse nicht gefunden – bitte mit Hausnummer, PLZ und Ort angeben.');return}
+  if(g.state&&g.state!=='Nordrhein-Westfalen'){bStat(`Gefunden: ${esc(g.display_name)} – BORIS-NRW deckt nur Nordrhein-Westfalen ab.`);return}
+  const lat=+g.lat,lon=+g.lon,art=f.art;
+  const B={addr:g.display_name,lat,lon,art,brw:null,irw:null,hb:{},hi:{},done:0,total:0,err:0};
+  st.bores=B;
+  bStat('Aktuelle Richtwerte werden abgefragt …');
+  const [cb,ci]=await Promise.allSettled([gfi('wms_nw_brw',BRW_CUR,lat,lon),gfi('wms_nw_irw',IRW_CUR[art],lat,lon)]);
+  if(run!==bRun) return;
+  if(cb.status==='fulfilled') B.brw=pickBrw(cb.value,art); else B.err++;
+  if(ci.status==='fulfilled') B.irw=pickIrw(ci.value,art); else B.err++;
+  if(cb.status==='rejected'&&ci.status==='rejected'){bStat('<span class="dn">BORIS-NRW antwortet nicht.</span> Bitte später erneut versuchen.');return}
+  const cy=B.brw?.year||B.irw?.year||now.getFullYear();
+  if(B.brw) B.hb[cy]=B.brw.v;
+  if(B.irw) B.hi[B.irw.year||cy]=B.irw.v;
+  const years=[];for(let y=2011;y<cy;y++) years.push(y);
+  B.total=years.length+years.filter(y=>y>=2020).length;
+  renderBoris();
+  const tb=years.map(y=>async()=>{const b=pickBrw(await gfi('wms-t_nw_brw',BRW_T,lat,lon,y+'-01-01'),art);if(b) B.hb[y]=b.v});
+  const ti=years.filter(y=>y>=2020).map(y=>async()=>{const b=pickIrw(await gfi('wms-t_nw_irw',IRW_T[art],lat,lon,y+'-01-01'),art);if(b) B.hi[y]=b.v});
+  const tick=()=>{if(run!==bRun) return;B.done++;if(!bPaint) bPaint=setTimeout(()=>{bPaint=0;if(run===bRun){renderBoris();save()}},400)};
+  await Promise.all([pool(tb,4,tick),pool(ti,4,tick)]);
+  if(run!==bRun) return;
+  renderBoris();save();
+}
+function cagr(h,n){
+  const ys=Object.keys(h).map(Number).sort((a,b)=>a-b);if(ys.length<2) return {r:NaN};
+  const last=ys.at(-1),first=ys.find(y=>y>=last-n);
+  if(first===last||!(h[first]>0)) return {r:NaN};
+  return {r:((h[last]/h[first])**(1/(last-first))-1)*100,from:first,to:last};
+}
+function renderBoris(){
+  const B=st.bores,el=$('#bres');
+  if(!B){el.innerHTML='';return}
+  const f=st.bo,gf=+f.gf||0,wf=+f.wf||0,b=B.brw,i=B.irw;
+  const bw=b?b.v*gf:NaN,iw=i?i.v*wf:NaN;
+  const loading=B.total&&B.done<B.total;
+  bStat(`<b style="color:#fff">${esc(B.addr)}</b> · ${esc(ART[B.art])}`+(loading?`<br>Historie wird im Hintergrund geladen: ${B.done} von ${B.total} Jahrgängen<div class="prog"><i style="width:${B.done/B.total*100}%"></i></div>`:''));
+  const lb=cagr(B.hb,10),sb=cagr(B.hb,5),li=cagr(B.hi,10),si=cagr(B.hi,5);
+  const useI=isFinite(iw),base=useI?iw:bw,L=isFinite(lb.r)?lb:li,Sx=isFinite(li.r)?li:sb;
+  const kp=cur()?.kp;
+  const k=[
+    ['Bodenrichtwert',b?eur(b.v)+'/m²':'nicht vorhanden',b?`Stichtag 01.01.${b.year} · Zone ${esc(b.zone)}${b.nuta.trim()?' · '+esc(b.nuta):''}${b.gez.trim()?' · '+esc(b.gez)+'-geschossig':''}`:'für diese Lage kein Wert'],
+    ['Bodenwert',isFinite(bw)&&gf?eur(bw):'–',gf?`${num(gf)} m² × ${b?eur(b.v):'–'}/m²`:'Grundstücksgröße fehlt'],
+    ['Immobilienrichtwert',i?eur(i.v)+'/m²':'nicht vorhanden',i?`je m² Wohnfläche, inkl. Boden · 01.01.${i.year}`:'für Objektart und Lage nicht veröffentlicht'],
+    ['Objektwert (Richtwert)',isFinite(iw)&&wf?eur(iw):'–',wf?`${num(wf)} m² × ${i?eur(i.v):'–'}/m²`+(kp&&isFinite(iw)?` · Kaufpreis „${esc(cur().name)}“ = ${pc(kp/iw*100,0)}`:''):'Wohnfläche fehlt',1]
+  ];
+  let h=`<div class="kpis" style="margin-top:18px">${k.map(([a,v,c,hot])=>`<div class="k${hot?' hot':''}"><span>${a}</span><b>${v}</b><span>${c}</span></div>`).join('')}</div>`;
+  const norm=i?[i.name&&`Richtwertzone ${esc(i.name)}`,i.bj&&`Baujahr ${esc(i.bj)}`,i.wf&&`${esc(i.wf)} m² Wohnfläche`,i.gf&&i.gf.trim()&&`${esc(i.gf)} m² Grundstück`].filter(Boolean).join(' · '):'';
+  const mine=[f.bj&&`Baujahr ${esc(f.bj)}`,wf&&`${num(wf)} m² Wohnfläche`,gf&&`${num(gf)} m² Grundstück`].filter(Boolean).join(' · ');
+  if(norm) h+=`<p class="zone">Richtwertobjekt: ${norm}<br>Dein Objekt: ${mine||'–'}<br>Abweichungen (Baujahr, Größe, Ausstattung) passen die Gutachterausschüsse über Umrechnungskoeffizienten an${i.url?` – siehe <a style="color:var(--sky)" href="${esc(i.url)}">Fachinformation (PDF)</a>`:''}.</p>`;
+  if(b&&PREF[B.art][0]!==b.layer) h+=`<p class="zone"><span class="dn">Hinweis:</span> An dieser Stelle gibt es keinen Bodenrichtwert für ${B.art==='etw'||B.art==='mfh'?'mehrgeschossige':'ein- bis zweigeschossige'} Bauweise; angezeigt wird die Zone „${esc(b.layer.replace(/^brw_/,'').replace(/_/g,' '))}“.</p>`;
+  if(b&&b.flae.trim()) h+=`<p class="zone">Bodenrichtwert gilt für ein Richtwertgrundstück von ${esc(b.flae)} m²${b.bem.trim()?' · '+esc(b.bem):''}${b.url?` · <a style="color:var(--sky)" href="${esc(b.url)}">Umrechnung (PDF)</a>`:''}.</p>`;
+  h+=`<div class="acts">${isFinite(base)?`<button type="button" id="b-mw">Objektwert als Marktwert übernehmen</button>`:''}${isFinite(L.r)?`<button type="button" id="b-wert">Wertentwicklung ${pc(L.r,2)} p.a. übernehmen</button>`:''}</div>`;
+  /* Historie */
+  const ys=[...new Set([...Object.keys(B.hb),...Object.keys(B.hi)].map(Number))].sort((a,c)=>a-c);
+  const mb=Math.max(1,...Object.values(B.hb)),mi=Math.max(1,...Object.values(B.hi));
+  const d=(hh,y)=>{const p=hh[y-1],v=hh[y];if(!(p>0)||!(v>0)) return '';const x=(v/p-1)*100;return `<span class="${x>=0?'up':'dn'}">${x>=0?'+':''}${num(x,1)} %</span>`};
+  h+=`<h3>Verlauf seit ${ys[0]||2011}</h3><div class="scroll"><table class="stack"><thead><tr><th>Jahr</th><th>Bodenrichtwert €/m²</th><th>ggü. Vorjahr</th><th>Immobilienrichtwert €/m² Wfl.</th><th>ggü. Vorjahr</th></tr></thead><tbody>`+
+    ys.map(y=>`<tr><td>${y}</td><td>${B.hb[y]?`<span class="hb"><i style="width:${B.hb[y]/mb*120}px"></i>${num(B.hb[y])}</span>`:'–'}</td><td>${d(B.hb,y)}</td><td>${B.hi[y]?`<span class="hb" style="--c:var(--pink)"><i style="width:${B.hi[y]/mi*120}px"></i>${num(B.hi[y])}</span>`:'–'}</td><td>${d(B.hi,y)}</td></tr>`).join('')+'</tbody></table></div>';
+  const tr=(x,lab)=>isFinite(x.r)?`${lab}: <b style="color:#fff">${x.r>=0?'+':''}${pc(x.r,2)} p.a.</b> (${x.from}–${x.to})`:'';
+  const same=(x,y)=>x.from===y.from&&x.to===y.to;
+  h+=`<p class="zone">${[tr(lb,'Bodenrichtwert 10 J.'),same(lb,sb)?'':tr(sb,'5 J.'),tr(li,same(li,si)?'Immobilienrichtwert':'Immobilienrichtwert 10 J.'),same(li,si)?'':tr(si,'5 J.')].filter(Boolean).join(' · ')||'Für Trends sind mindestens zwei Jahrgänge nötig.'}</p>`;
+  /* Prognose */
+  if(isFinite(base)&&isFinite(L.r)){
+    const sr=isFinite(Sx.r)?Sx.r:L.r,lo=Math.min(...[lb,sb,li,si].map(x=>x.r).filter(isFinite));
+    const sc=[['Konservativ',lo>0?lo/2:lo,lo>0?'halber schwächster Trend':'schwächster Trend'],['Langfristtrend',L.r,`${L===lb?'Bodenrichtwert':'Immobilienrichtwert'} ${L.from}–${L.to}`],['Kurzfristtrend',sr,isFinite(Sx.r)?`${Sx===li?'Immobilienrichtwert':'Bodenrichtwert'} ${Sx.from}–${Sx.to}`:'wie Langfristtrend']];
+    const hz=[1,3,5,10],y0=(useI?i.year:b.year)||now.getFullYear();
+    h+=`<h3>Erwartete Wertentwicklung</h3><p class="lead">${useI?'Objektwert':'Bodenwert'} heute ${eur(base)}, fortgeschrieben mit dem bisherigen Trend der Richtwerte (langfristig über den Bodenrichtwert, kurzfristig über den Immobilienrichtwert, sofern vorhanden). Eine Extrapolation, keine Prognose der Gutachterausschüsse.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Zeitpunkt</th>${sc.map(([n,r,c])=>`<th>${n}<br><small>${r>=0?'+':''}${pc(r,2)} p.a. · ${c}</small></th>`).join('')}</tr></thead><tbody>`+
+      hz.map(n=>`<tr><td>in ${n} J. (${y0+n})</td>${sc.map(([,r])=>{const v=base*(1+r/100)**n;return `<td>${eur(v)}<br><small class="${v>=base?'up':'dn'}">${v>=base?'+':''}${eur(v-base)}</small></td>`}).join('')}</tr>`).join('')+'</tbody></table></div>';
+  }
+  h+=`<p class="zone" style="margin-top:14px">Daten: Gutachterausschüsse für Grundstückswerte in NRW, BORIS-NRW (dl-de/zero-2-0). Adresssuche: Photon/Nominatim, © OpenStreetMap-Mitwirkende. Richtwerte sind Durchschnittswerte für typische Objekte, kein Verkehrswertgutachten.</p>`;
+  el.innerHTML=h;
+  const m=$('#b-mw');if(m) m.onclick=()=>{cur().mw=Math.round(base/1000)*1000;full();msgB(`Marktwert ${eur(cur().mw)} in „${cur().name}“ übernommen.`)};
+  const w=$('#b-wert');if(w) w.onclick=()=>{cur().wert=Math.round(L.r*100)/100;full();msgB(`Wertentwicklung ${pc(cur().wert,2)} p.a. in „${cur().name}“ übernommen.`)};
+}
+function msgB(t){const p=document.createElement('p');p.className='zone up';p.textContent=t;$('#bres .acts')?.after(p);setTimeout(()=>p.remove(),4000)}
+const bIds={addr:'b-addr',art:'b-art',gf:'b-gf',wf:'b-wf',bj:'b-bj'};
+for(const [k,id] of Object.entries(bIds)){
+  $('#'+id).addEventListener('input',e=>{st.bo[k]=k==='addr'||k==='art'?e.target.value:(parse(e.target.value)||'');if(k!=='addr'&&k!=='art') renderBoris();save()});
+}
+$('#bf').addEventListener('submit',e=>{e.preventDefault();borisQuery()});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+
 function start(data){
   let saved=null;
   if(data&&data.sc?.length) saved=data;
   else{try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
   st=saved&&Array.isArray(saved.sc)&&saved.sc.length?{...DEF,...saved,sc:saved.sc.map(s=>S({...s,loans:(s.loans||[]).map(l=>L(l))}))}:{...DEF,sc:EXAMPLES()};
   st.a=Math.min(st.a,st.sc.length-1);
+  st.bo={...DEF.bo,...(st.bo||{})};
+  for(const [k,id] of Object.entries(bIds)) $('#'+id).value=k==='addr'||k==='art'?st.bo[k]:fin(st.bo[k]);
   $('#cps').value=st.cps;$('#von').value=st.von;$('#bis').value=st.bis;
   full();
 }
