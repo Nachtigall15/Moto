@@ -111,7 +111,7 @@ footer p{max-width:none}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack tr.g th{padding-top:10px}}
 .bform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px 14px;align-items:start;margin:18px 0 8px}
 .bform .full{grid-column:1/-1}
-@media(min-width:900px){.bform{grid-template-columns:minmax(0,2fr) repeat(6,minmax(0,1fr))}.bform .full{grid-column:auto}}
+@media(min-width:1100px){.bform{grid-template-columns:minmax(0,2fr) repeat(7,minmax(0,1fr))}.bform .full{grid-column:auto}}
 #bstat{min-height:28px;color:var(--mut);font-size:15px;margin:8px 0}
 .prog{height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:6px;max-width:420px}
 .prog i{display:block;height:100%;background:var(--sky)}
@@ -179,6 +179,7 @@ footer p{max-width:none}
       <label class="f"><span>Grundstücksgröße</span><span class="in"><input id="b-gf" inputmode="decimal"><i>m²</i></span><small>bei Wohnungen der anteilige Grund</small></label>
       <label class="f"><span>Wohnfläche</span><span class="in"><input id="b-wf" inputmode="decimal"><i>m²</i></span></label>
       <label class="f"><span>Baujahr</span><span class="in"><input id="b-bj" inputmode="numeric" placeholder="optional"></span></label>
+      <label class="f"><span>Langfristige Steigerung</span><span class="in"><input id="b-anker" inputmode="decimal" placeholder="2"><i>% p.a.</i></span><small>Ziel nach 10 Jahren</small></label>
       <label class="f"><span>Restnutzungsdauer</span><span class="in"><input id="b-rnd" inputmode="numeric" placeholder="auto"><i>J.</i></span><small>leer = aus Baujahr</small></label>
       <div class="f"><span>&nbsp;</span><button class="pri" type="submit" id="b-go">Werte abfragen</button></div>
     </form>
@@ -293,9 +294,12 @@ let KFW={stand:'',p:{}};try{KFW=JSON.parse(document.getElementById('kfwdata').te
 const KINFO={'124':'Kauf oder Bau von selbst genutztem Wohneigentum, bis 100.000 € je Vorhaben.','300':'Neubau oder Ersterwerb klimafreundlicher Wohngebäude durch Familien mit Kindern; Einkommensgrenze, Höchstbetrag nach Kinderzahl.','308':'Kauf einer sanierungsbedürftigen Bestandsimmobilie durch Familien, mit Sanierungspflicht; Einkommensgrenze.','297':'Klimafreundlicher Neubau zur Selbstnutzung, Höchstbetrag je Wohneinheit, mit QNG-Siegel höher.','298':'Klimafreundlicher Neubau (Vermietung/Selbstnutzung), Höchstbetrag je Wohneinheit, mit QNG-Siegel höher.','296':'Klimafreundlicher Neubau im Niedrigpreissegment.','261':'Sanierung zum Effizienzhaus; zusätzlich Tilgungszuschuss je nach Effizienzhausstufe.','358':'Ergänzungskredit zu BEG-Einzelmaßnahmen mit Zinsverbilligung (Einkommensgrenze).','359':'Ergänzungskredit zu BEG-Einzelmaßnahmen.','159':'Altersgerecht Umbauen, bis 50.000 € je Wohneinheit.','134':'Erwerb von Genossenschaftsanteilen für selbst genutzten Wohnraum.'};
 const KHOME=['124','300','308','297','298','296','261','358','359','159','134'];
 const PUB='https://raw.githack.com/nachtigall15/Moto/claude/inspiring-lovelace-wi15ph/baufinanzierungsrechner/index.html';
-const wval=(a,y)=>a.b0*(1+a.rb/100)**y+a.g0*(1+a.rg/100)**y*Math.max(0,1-y/a.rnd);
+const fip=(F,y)=>{if(y<=0) return 1;if(y>=F.length-1) return F.at(-1);const i=Math.floor(y);return F[i]*(F[i+1]/F[i])**(y-i)};
+const wval=(a,y)=>a.fb?a.b0*fip(a.fb,y)+a.g0*fip(a.fg,y)*Math.max(0,1-y/a.rnd):a.b0*(1+a.rb/100)**y+a.g0*(1+a.rg/100)**y*Math.max(0,1-y/a.rnd);
+/* Wachstumspfad: Startrate r0 gleitet linear in 10 Jahren auf den Langfristsatz rA */
+const path=(r0,rA,n=60)=>{const F=[1];for(let t=1;t<=n;t++){const r=rA+(r0-rA)*Math.max(0,1-(t-1)/10);F.push(+(F[t-1]*(1+r/100)).toFixed(6))}return F};
 const sg=v=>(v>=0?'+':'')+pc(v,2);
-const DEF={a:0,basis:'mw',cps:'5, 10, 15, 20, 25, 30',von:1,bis:10,view:'y',bs:'all',bo:{addr:'',art:'efh',gf:500,wf:140,bj:'',rnd:''},bores:null,trash:[]};
+const DEF={a:0,basis:'mw',cps:'5, 10, 15, 20, 25, 30',von:1,bis:10,view:'y',bs:'all',bo:{addr:'',art:'efh',gf:500,wf:140,bj:'',rnd:'',anker:2},bores:null,trash:[]};
 let st,R=[];
 const openLoans=new Set([0]);
 const cur=()=>st.sc[st.a];
@@ -509,7 +513,7 @@ function renderSide(r){
   const s=r.s,o={gr:`${eur(r.gr)} (${num(LAND[s.land]??5,1)} %)`,no:eur(r.no),ma:eur(r.ma),nk:`${eur(r.nk)} (${pc(r.nk/s.kp*100)})`,ges:eur(r.ges),
     bed:eur(r.bed),ekq:pc(s.ek/r.ges*100),bw:eur(r.bw),amt0:eur(r.amt[0])};
   const a=s.wa;
-  o.wauto=s.wmode!=='auto'?'':a&&wval(a,0)>0?`Grundstück ${eur(a.b0)} mit ${sg(a.rb)} p.a., Gebäude ${eur(a.g0)} mit ${sg(a.rg)} p.a. abzüglich Alterung (Restnutzungsdauer ${a.rnd} J.). Im Schnitt der nächsten 10 Jahre: ${sg(((wval(a,10)/wval(a,0))**0.1-1)*100)} p.a.`:'Noch keine Objektdaten – Adresse unter „Objektwert aus BORIS-NRW“ abfragen. Bis dahin wird mit 0 % p.a. gerechnet.';
+  o.wauto=s.wmode!=='auto'?'':a&&wval(a,0)>0?`Grundstück ${eur(a.b0)} (Start ${sg(a.rb)} p.a.), Gebäude ${eur(a.g0)} (Start ${sg(a.rg)} p.a., abzüglich Alterung über ${a.rnd} J.)${a.ra!=null?`, beide gleiten in 10 Jahren auf ${sg(a.ra)} p.a.`:''}. Im Schnitt der nächsten 10 Jahre: ${sg(((wval(a,10)/wval(a,0))**0.1-1)*100)} p.a.`:'Noch keine Objektdaten – Adresse unter „Objektwert aus BORIS-NRW“ abfragen. Bis dahin wird mit 0 % p.a. gerechnet.';
   s.loans.forEach((l,i)=>{
     o['sum'+i]=`${eur(r.amt[i])} · ${pc(l.zins,2)}`;
     const x=r.sims[i];
@@ -789,8 +793,9 @@ async function gfi(svc,layers,lat,lon,time){
   const t=(await r.text()).replace(/[\u0000-\u001f]+/g,' ');
   return (JSON.parse(t).features||[]).map(f=>({layer:f.layerName,p:f.properties||{}}));
 }
-function pickBrw(fs,art){
-  const list=fs.filter(f=>/^brw_/.test(f.layer)&&!/label|verfueg/.test(f.layer));
+function pickBrw(fs,art,lock){
+  let list=fs.filter(f=>/^brw_/.test(f.layer)&&!/label|verfueg/.test(f.layer));
+  if(lock) list=list.filter(f=>f.layer===lock);
   const sorted=list.slice().sort((a,b)=>{const ia=PREF[art].indexOf(a.layer),ib=PREF[art].indexOf(b.layer);return (ia<0?9:ia)-(ib<0?9:ib)});
   const f=sorted[0];if(!f) return null;
   const p=f.p,v=parse(pv(p,['BRW','Bodenrichtwert'],/^bodenrichtwert$/i));
@@ -821,6 +826,7 @@ async function borisQuery(){
   const f=st.bo,run=++bRun;
   if(!f.addr.trim()){bStat('Bitte eine Adresse eingeben.');return}
   bStat('Adresse wird gesucht …');
+  {const r=document.getElementById('bres');if(r) r.innerHTML=''}
   let g=null,net=0;
   try{
     const r=await fetch('https://photon.komoot.io/api/?'+new URLSearchParams({q:f.addr,limit:'1',lang:'de',bbox:'5.8,50.3,9.5,52.6'}));
@@ -843,7 +849,7 @@ async function borisQuery(){
   if(!g){bStat('Adresse nicht gefunden – bitte mit Hausnummer, PLZ und Ort angeben.');return}
   if(g.state&&g.state!=='Nordrhein-Westfalen'){bStat(`Gefunden: ${esc(g.display_name)} – BORIS-NRW deckt nur Nordrhein-Westfalen ab.`);return}
   const lat=+g.lat,lon=+g.lon,art=f.art;
-  const B={addr:g.display_name,lat,lon,art,brw:null,irw:null,hb:{},hi:{},done:0,total:0,err:0};
+  const B={addr:g.display_name,lat,lon,art,brw:null,irw:null,hb:{},hz:{},hi:{},done:0,total:0,err:0};
   st.bores=B;
   bStat('Aktuelle Richtwerte werden abgefragt …');
   const [cb,ci]=await Promise.allSettled([gfi('wms_nw_brw',BRW_CUR,lat,lon),gfi('wms_nw_irw',IRW_CUR[art],lat,lon)]);
@@ -858,7 +864,8 @@ async function borisQuery(){
   const years=[];for(let y=2011;y<cy;y++) years.push(y);
   B.total=years.length+years.filter(y=>y>=2020).length;
   renderBoris();
-  const tb=years.map(y=>async()=>{const b=pickBrw(await gfi('wms-t_nw_brw',BRW_T,lat,lon,y+'-01-01'),art);if(b) B.hb[y]=b.v});
+  const lock=B.brw?.layer;
+  const tb=years.map(y=>async()=>{const b=pickBrw(await gfi('wms-t_nw_brw',BRW_T,lat,lon,y+'-01-01'),art,lock);if(b){B.hb[y]=b.v;B.hz[y]=b.zone}});
   const ti=years.filter(y=>y>=2020).map(y=>async()=>{const b=pickIrw(await gfi('wms-t_nw_irw',IRW_T[art],lat,lon,y+'-01-01'),art);if(b) B.hi[y]=b.v});
   const tick=()=>{if(run!==bRun) return;B.done++;if(!bPaint) bPaint=setTimeout(()=>{bPaint=0;if(run===bRun){renderBoris();save()}},400)};
   await Promise.all([pool(tb,4,tick),pool(ti,4,tick)]);
@@ -871,11 +878,29 @@ function cagr(h,n){
   if(first===last||!(h[first]>0)) return {r:NaN};
   return {r:((h[last]/h[first])**(1/(last-first))-1)*100,from:first,to:last};
 }
+function steps(h){
+  const ys=Object.keys(h).map(Number).sort((a,b)=>a-b),seg=[];
+  for(const y of ys){const v=h[y],L=seg.at(-1);if(L&&L.v===v&&y===L.to+1) L.to=y;else seg.push({v,from:y,to:y})}
+  for(let k=1;k<seg.length;k++){const a=seg[k-1],b=seg[k];b.ch=(b.v/a.v-1)*100;b.yrs=b.from-a.from;b.pa=((b.v/a.v)**(1/b.yrs)-1)*100}
+  const done=seg.slice(0,-1),j=seg.slice(1),med=a=>{if(!a.length) return NaN;const x=a.slice().sort((p,q)=>p-q),m=x.length>>1;return x.length%2?x[m]:(x[m-1]+x[m])/2};
+  return {seg,avgLen:done.length?done.reduce((a,x)=>a+x.to-x.from+1,0)/done.length:NaN,medCh:med(j.map(x=>x.ch)),medPa:med(j.map(x=>x.pa)),ups:j.filter(x=>x.ch>0).length,downs:j.filter(x=>x.ch<0).length,cur:seg.at(-1)};
+}
+function rates(h){
+  const full=cagr(h,99),r5=cagr(h,5),S=steps(h),c=S.cur;
+  let ph={r:NaN};
+  if(S.seg.length>=1&&Object.keys(h).length>=2){
+    const n=c.to-c.from+1;
+    ph=n>=2||!c.pa&&c.pa!==0?{r:0,txt:`seit ${c.from} unverändert`}:{r:c.pa,txt:`letzte Anpassung ${c.from}: ${sg(c.ch)} in ${c.yrs} J.`};
+  }
+  const rr=[full.r,r5.r,ph.r].filter(isFinite);
+  return {full,r5,ph,r0:rr.length?rr.reduce((a,b)=>a+b,0)/rr.length:NaN,lo:rr.length?Math.min(...rr):NaN,hi:rr.length?Math.max(...rr):NaN};
+}
 function bModel(){
   const B=st.bores;if(!B||!B.brw) return null;
   const f=st.bo,gf=+f.gf||0,wf=+f.wf||0,b0=B.brw.v*gf;
-  const lb=cagr(B.hb,10),sb=cagr(B.hb,5);
-  const rb=isFinite(lb.r)?lb.r:isFinite(sb.r)?sb.r:0;
+  const ra=f.anker===''||f.anker==null||isNaN(+f.anker)?2:+f.anker;
+  const RB=rates(B.hb);
+  const rb=isFinite(RB.r0)?RB.r0:ra;
   let obj=B.irw&&wf?B.irw.v*wf:NaN,src='Immobilienrichtwert × Wohnfläche';
   if(!(obj>b0)){obj=+(cur()?.mw)||+(cur()?.kp)||0;src='Marktwert bzw. Kaufpreis des Szenarios'}
   const g0=Math.max(0,obj-b0);
@@ -886,15 +911,16 @@ function bModel(){
     if(gv.every(v=>v>0)){const x=((gv.at(-1)/gv[0])**(1/(ys.at(-1)-ys[0]))-1)*100;if(Math.abs(x)<=10){rg=x;rgsrc=`Gebäudeanteil ${ys[0]}–${ys.at(-1)}`}}
   }
   if(!isFinite(rg)){const li=cagr(B.hi,10);if(isFinite(li.r)&&li.to-li.from>=2){rg=li.r;rgsrc=`Immobilienrichtwert ${li.from}–${li.to}`}}
-  if(!isFinite(rg)){rg=2;rgsrc='Annahme langfristiger Baupreisanstieg, zu wenig Historie'}
+  if(!isFinite(rg)){rg=ra;rgsrc='zu wenig Historie, Langfristsatz'}
   const y0=B.brw.year||now.getFullYear(),bj=+f.bj||parseInt(B.irw?.bj)||0;
   const rnd=+f.rnd>0?+f.rnd:bj?Math.min(80,Math.max(20,80-(y0-bj))):40;
-  const rr=[lb.r,sb.r].filter(isFinite);
-  return {b0,rb,g0,rg,rnd,bj,y0,src,rgsrc,rbsrc:isFinite(lb.r)?`Bodenrichtwert ${lb.from}–${lb.to}`:isFinite(sb.r)?`Bodenrichtwert ${sb.from}–${sb.to}`:'kein Verlauf',lo:Math.min(rb,...rr),hi:Math.max(rb,...rr),addr:B.addr};
+  return {b0,rb,g0,rg,ra,rnd,bj,y0,src,rgsrc,RB,
+    rbsrc:isFinite(RB.r0)?`Ø aus Gesamtverlauf ${RB.full.from}–${RB.full.to} ${sg(RB.full.r)}${isFinite(RB.r5.r)&&RB.r5.from!==RB.full.from?`, letzte 5 Jahre ${sg(RB.r5.r)}`:''}${isFinite(RB.ph.r)?`, aktuelle Phase ${sg(RB.ph.r)} (${RB.ph.txt})`:''}`:'kein Verlauf, Langfristsatz',
+    fb:path(rb,ra),fg:path(rg,ra),fbl:path(isFinite(RB.lo)?RB.lo:rb,ra),fbh:path(isFinite(RB.hi)?RB.hi:rb,ra),addr:B.addr};
 }
 function applyModel(){
   const M=bModel();if(!M) return;
-  for(const s of st.sc) if(s.wmode==='auto') s.wa={b0:M.b0,rb:M.rb,g0:M.g0,rg:M.rg,rnd:M.rnd,addr:M.addr};
+  for(const s of st.sc) if(s.wmode==='auto') s.wa={b0:M.b0,g0:M.g0,rnd:M.rnd,rb:M.rb,rg:M.rg,ra:M.ra,fb:M.fb,fg:M.fg,addr:M.addr};
 }
 function renderBoris(){
   const B=st.bores,el=$('#bres');
@@ -903,8 +929,7 @@ function renderBoris(){
   const bw=b?b.v*gf:NaN,iw=i?i.v*wf:NaN;
   const loading=B.total&&B.done<B.total;
   bStat(`<b style="color:#fff">${esc(B.addr)}</b> · ${esc(ART[B.art])}`+(loading?`<br>Historie wird im Hintergrund geladen: ${B.done} von ${B.total} Jahrgängen<div class="prog"><i style="width:${B.done/B.total*100}%"></i></div>`:''));
-  const lb=cagr(B.hb,10),sb=cagr(B.hb,5),li=cagr(B.hi,10),si=cagr(B.hi,5);
-  const useI=isFinite(iw),base=useI?iw:bw,L=isFinite(lb.r)?lb:li,Sx=isFinite(li.r)?li:sb;
+  const useI=isFinite(iw),base=useI?iw:bw;
   const kp=cur()?.kp;
   const k=[
     ['Bodenrichtwert',b?eur(b.v)+'/m²':'nicht vorhanden',b?`Stichtag 01.01.${b.year} · Zone ${esc(b.zone)}${b.nuta.trim()?' · '+esc(b.nuta):''}${b.gez.trim()?' · '+esc(b.gez)+'-geschossig':''}`:'für diese Lage kein Wert'],
@@ -916,7 +941,9 @@ function renderBoris(){
   const norm=i?[i.name&&`Richtwertzone ${esc(i.name)}`,i.bj&&`Baujahr ${esc(i.bj)}`,i.wf&&`${esc(i.wf)} m² Wohnfläche`,i.gf&&i.gf.trim()&&`${esc(i.gf)} m² Grundstück`].filter(Boolean).join(' · '):'';
   const mine=[f.bj&&`Baujahr ${esc(f.bj)}`,wf&&`${num(wf)} m² Wohnfläche`,gf&&`${num(gf)} m² Grundstück`].filter(Boolean).join(' · ');
   if(norm) h+=`<p class="zone">Richtwertobjekt: ${norm}<br>Dein Objekt: ${mine||'–'}<br>Abweichungen (Baujahr, Größe, Ausstattung) passen die Gutachterausschüsse über Umrechnungskoeffizienten an${i.url?` – siehe <a style="color:var(--sky)" href="${esc(i.url)}">Fachinformation (PDF)</a>`:''}.</p>`;
-  if(b&&PREF[B.art][0]!==b.layer) h+=`<p class="zone"><span class="dn">Hinweis:</span> An dieser Stelle gibt es keinen Bodenrichtwert für ${B.art==='etw'||B.art==='mfh'?'mehrgeschossige':'ein- bis zweigeschossige'} Bauweise; angezeigt wird die Zone „${esc(b.layer.replace(/^brw_/,'').replace(/_/g,' '))}“.</p>`;
+  if(b&&PREF[B.art][0]!==b.layer) h+=`<p class="zone"><span class="dn">Hinweis:</span> An dieser Stelle gibt es keinen Bodenrichtwert für ${B.art==='etw'||B.art==='mfh'?'mehrgeschossige':'ein- bis zweigeschossige'} Bauweise; angezeigt wird die Zone „${esc(b.layer.replace(/^brw_/,'').replace(/_/g,' '))}“${/mehrgeschoss|gewerbe/.test(b.layer)&&(B.art==='efh'||B.art==='rh')?' – der Bodenwert für ein Ein-/Zweifamilienhaus ist damit vermutlich deutlich zu hoch':''}.</p>`;
+  const fmax=b?Math.max(0,...(b.flae.match(/\d+/g)||[]).map(Number)):0;
+  if(b&&fmax&&gf>fmax*1.5) h+=`<p class="zone"><span class="dn">Hinweis:</span> Dein Grundstück (${num(gf)} m²) ist deutlich größer als das Richtwertgrundstück (${esc(b.flae)} m²). Größere Grundstücke haben meist einen niedrigeren Wert je m² – der Bodenwert ist hier vermutlich zu hoch angesetzt.</p>`;
   if(b&&b.flae.trim()) h+=`<p class="zone">Bodenrichtwert gilt für ein Richtwertgrundstück von ${esc(b.flae)} m²${b.bem.trim()?' · '+esc(b.bem):''}${b.url?` · <a style="color:var(--sky)" href="${esc(b.url)}">Umrechnung (PDF)</a>`:''}.</p>`;
   h+=`<div class="acts">${isFinite(base)?`<button type="button" id="b-mw">Objektwert als Marktwert übernehmen</button>`:''}${cur().wmode==='auto'?`<span class="zone up" style="align-self:center">Automatische Wertentwicklung aktiv in: ${st.sc.filter(x=>x.wmode==='auto').map(x=>esc(x.name)).join(', ')}</span>`:`<button type="button" id="b-wert">Automatische Wertentwicklung für „${esc(cur().name)}“ aktivieren</button>`}</div>`;
   /* Historie */
@@ -925,19 +952,26 @@ function renderBoris(){
   const d=(hh,y)=>{const p=hh[y-1],v=hh[y];if(!(p>0)||!(v>0)) return '';const x=(v/p-1)*100;return `<span class="${x>=0?'up':'dn'}">${x>=0?'+':''}${num(x,1)} %</span>`};
   h+=`<h3>Verlauf seit ${ys[0]||2011}</h3><div class="scroll"><table class="stack"><thead><tr><th>Jahr</th><th>Bodenrichtwert €/m²</th><th>ggü. Vorjahr</th><th>Immobilienrichtwert €/m² Wfl.</th><th>ggü. Vorjahr</th></tr></thead><tbody>`+
     ys.map(y=>`<tr><td>${y}</td><td>${B.hb[y]?`<span class="hb"><i style="width:${B.hb[y]/mb*120}px"></i>${num(B.hb[y])}</span>`:'–'}</td><td>${d(B.hb,y)}</td><td>${B.hi[y]?`<span class="hb" style="--c:var(--pink)"><i style="width:${B.hi[y]/mi*120}px"></i>${num(B.hi[y])}</span>`:'–'}</td><td>${d(B.hi,y)}</td></tr>`).join('')+'</tbody></table></div>';
-  const tr=(x,lab)=>isFinite(x.r)?`${lab}: <b style="color:#fff">${x.r>=0?'+':''}${pc(x.r,2)} p.a.</b> (${x.from}–${x.to})`:'';
-  const same=(x,y)=>x.from===y.from&&x.to===y.to;
-  h+=`<p class="zone">${[tr(lb,'Bodenrichtwert 10 J.'),same(lb,sb)?'':tr(sb,'5 J.'),tr(li,same(li,si)?'Immobilienrichtwert':'Immobilienrichtwert 10 J.'),same(li,si)?'':tr(si,'5 J.')].filter(Boolean).join(' · ')||'Für Trends sind mindestens zwei Jahrgänge nötig.'}</p>`;
+  const stepTab=(h,lab,unit)=>{
+    const S=steps(h);if(S.seg.length<2) return '';
+    const cy=Math.max(...Object.keys(h).map(Number));
+    return `<h3>Stufenanalyse ${lab}</h3><p class="zone">${S.seg.length-1} Anpassungen (${S.ups} hoch, ${S.downs} runter) · Werte blieben im Schnitt <b style="color:#fff">${num(S.avgLen,1)} Jahre</b> unverändert · typische Anpassung <b style="color:#fff">${sg(S.medCh)}</b>, umgerechnet ${sg(S.medPa)} p.a. · aktuell ${num(S.cur.v)} ${unit} seit ${S.cur.from}${S.cur.to>S.cur.from?` (${S.cur.to-S.cur.from+1} Stichtage unverändert)`:''}</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Zeitraum</th><th>Wert ${unit}</th><th>unverändert</th><th>Anpassung danach</th><th>Jahre seit letzter Anpassung</th><th>entspricht p.a.</th></tr></thead><tbody>`+
+      S.seg.map((x,k)=>{const n=S.seg[k+1];return `<tr><td>${x.from}${x.to>x.from?'–'+x.to:''}</td><td>${num(x.v)}</td><td>${x.to-x.from+1} J.${k===S.seg.length-1?' (bis heute)':''}</td><td>${n?`<span class="${n.ch>=0?'up':'dn'}">${sg(n.ch)}</span> (${n.from})`:'–'}</td><td>${n?n.yrs:''}</td><td>${n?`<span class="${n.pa>=0?'up':'dn'}">${sg(n.pa)}</span>`:''}</td></tr>`}).join('')+'</tbody></table></div>';
+  };
+  h+=stepTab(B.hb,'Bodenrichtwert','€/m²')+stepTab(B.hi,'Immobilienrichtwert','€/m² Wfl.');
+  const zs=[...new Set(Object.values(B.hz||{}).filter(Boolean))];
+  if(zs.length>1) h+=`<p class="zone">Die Zonennummer wurde im Zeitraum geändert (${zs.map(esc).join(' → ')}); der Wert bezieht sich durchgehend auf denselben Standort und Zonentyp.</p>`;
   /* Automatisches Wertmodell */
   const M=bModel();
   if(M&&M.b0+M.g0>0){
     const t0=M.b0+M.g0,hz=[1,3,5,10,15,20];
-    const at=(y,rb)=>({b:M.b0*(1+rb/100)**y,g:M.g0*(1+M.rg/100)**y*Math.max(0,1-y/M.rnd)});
-    h+=`<h3>Automatische Wertentwicklung</h3><p class="lead">Grundstück und Gebäude werden getrennt aus den historischen Daten fortgeschrieben: der Boden mit dem Bodenrichtwert-Trend, das Gebäude mit seinem Preistrend abzüglich Alterung (lineare Wertminderung über die Restnutzungsdauer, Gesamtnutzungsdauer 80 Jahre nach ImmoWertV). Eine Extrapolation, keine Prognose der Gutachterausschüsse.</p>
-    <p class="zone">Grundstück heute <b style="color:#fff">${eur(M.b0)}</b>: ${sg(M.rb)} p.a. (${esc(M.rbsrc)}) · Gebäude heute <b style="color:#fff">${eur(M.g0)}</b> (${esc(M.src)} abzüglich Bodenwert): ${sg(M.rg)} p.a. (${esc(M.rgsrc)}) · Restnutzungsdauer ${M.rnd} J.${M.bj?` (Baujahr ${M.bj}${+st.bo.bj?'':', Richtwertobjekt'})`:' (Annahme)'}</p>
-    <div class="scroll"><table class="stack"><thead><tr><th>Zeitpunkt</th><th>Grundstück</th><th>Gebäude</th><th>Gesamtwert</th><th>Veränderung</th><th>Spanne Bodentrend</th></tr></thead><tbody>`+
-      hz.map(n=>{const a=at(n,M.rb),lo=at(n,M.lo),hi=at(n,M.hi),t=a.b+a.g;
-        return `<tr><td>in ${n} J. (${M.y0+n})</td><td>${eur(a.b)}</td><td>${eur(a.g)}</td><td><b style="color:#fff">${eur(t)}</b></td><td class="${t>=t0?'up':'dn'}">${t>=t0?'+':''}${eur(t-t0)} (${sg((t/t0-1)*100)})</td><td>${eur(lo.b+lo.g)} – ${eur(hi.b+hi.g)}</td></tr>`}).join('')+'</tbody></table></div>';
+    const at=(y,F)=>({b:M.b0*fip(F,y),g:M.g0*fip(M.fg,y)*Math.max(0,1-y/M.rnd)});
+    h+=`<h3>Automatische Wertentwicklung</h3><p class="lead">Grundstück und Gebäude werden getrennt fortgeschrieben. Startwert ist der Durchschnitt aus drei Blickwinkeln: gesamter Verlauf, letzte 5 Jahre und aktuelle Phase (ist der Richtwert seit mindestens zwei Stichtagen unverändert, zählt sie mit 0 %). So gehen Boom, Korrektur und Stillstand gleichermaßen ein. Danach gleitet die Rate in 10 Jahren auf die langfristige Steigerung (${sg(M.ra)} p.a.), statt einen Ausnahmezeitraum dauerhaft fortzuschreiben. Das Gebäude verliert zusätzlich linear über die Restnutzungsdauer an Wert (Gesamtnutzungsdauer 80 Jahre nach ImmoWertV). Eine Hochrechnung, keine Prognose der Gutachterausschüsse.</p>
+    <p class="zone">Grundstück heute <b style="color:#fff">${eur(M.b0)}</b>, Start ${sg(M.rb)} p.a. (${esc(M.rbsrc)}) · Gebäude heute <b style="color:#fff">${eur(M.g0)}</b> (${esc(M.src)} abzüglich Bodenwert), Start ${sg(M.rg)} p.a. (${esc(M.rgsrc)}) · Restnutzungsdauer ${M.rnd} J.${M.bj?` (Baujahr ${M.bj}${+st.bo.bj?'':', Richtwertobjekt'})`:' (Annahme)'}</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Zeitpunkt</th><th>Grundstück</th><th>Gebäude</th><th>Gesamtwert</th><th>Veränderung</th><th>Spanne (schwächster – stärkster Blickwinkel)</th></tr></thead><tbody>`+
+      hz.map(n=>{const a=at(n,M.fb),lo=at(n,M.fbl),hi=at(n,M.fbh),t=a.b+a.g;
+        return `<tr><td>in ${n} J. (${M.y0+n})</td><td>${eur(a.b)}<br><small class="${a.b>=M.b0?'up':'dn'}">${sg((a.b/M.b0-1)*100)}</small></td><td>${eur(a.g)}</td><td><b style="color:#fff">${eur(t)}</b></td><td class="${t>=t0?'up':'dn'}">${t>=t0?'+':''}${eur(t-t0)} (${sg((t/t0-1)*100)})</td><td>${eur(lo.b+lo.g)} – ${eur(hi.b+hi.g)}</td></tr>`}).join('')+'</tbody></table></div>';
   }
   h+=`<p class="zone" style="margin-top:14px">Daten: Gutachterausschüsse für Grundstückswerte in NRW, BORIS-NRW (dl-de/zero-2-0). Adresssuche: Photon/Nominatim, © OpenStreetMap-Mitwirkende. Richtwerte sind Durchschnittswerte für typische Objekte, kein Verkehrswertgutachten.</p>`;
   el.innerHTML=h;
@@ -945,9 +979,9 @@ function renderBoris(){
   const w=$('#b-wert');if(w) w.onclick=()=>{cur().wmode='auto';applyModel();full();msgB(`Automatische Wertentwicklung in „${cur().name}“ aktiviert.`)};
 }
 function msgB(t){const p=document.createElement('p');p.className='zone up';p.textContent=t;$('#bres .acts')?.after(p);setTimeout(()=>p.remove(),4000)}
-const bIds={addr:'b-addr',art:'b-art',gf:'b-gf',wf:'b-wf',bj:'b-bj',rnd:'b-rnd'};
+const bIds={addr:'b-addr',art:'b-art',gf:'b-gf',wf:'b-wf',bj:'b-bj',rnd:'b-rnd',anker:'b-anker'};
 for(const [k,id] of Object.entries(bIds)){
-  $('#'+id).addEventListener('input',e=>{st.bo[k]=k==='addr'||k==='art'?e.target.value:(parse(e.target.value)||'');if(k!=='addr'&&k!=='art'){applyModel();update()}else save()});
+  $('#'+id).addEventListener('input',e=>{st.bo[k]=k==='addr'||k==='art'?e.target.value:(k==='anker'?(isNaN(parse(e.target.value))?'':parse(e.target.value)):(parse(e.target.value)||''));if(k!=='addr'&&k!=='art'){applyModel();update()}else save()});
 }
 $('#bf').addEventListener('submit',e=>{e.preventDefault();borisQuery()});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
